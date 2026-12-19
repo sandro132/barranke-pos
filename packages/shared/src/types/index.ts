@@ -54,11 +54,7 @@ export enum AreaPreparacion {
 
 export enum MetodoPago {
   EFECTIVO = "EFECTIVO",
-  TRANSFERENCIA_BANCOLOMBIA = "TRANSFERENCIA_BANCOLOMBIA",
-  NEQUI = "NEQUI",
-  DAVIPLATA = "DAVIPLATA",
-  TARJETA = "TARJETA",
-  OTRO = "OTRO",
+  TRANSFERENCIA = "TRANSFERENCIA",
   // Se le carga a la cuenta de un cliente de confianza; no entra plata a la
   // caja en el momento. Requiere elegir un cliente al cerrar la mesa.
   FIADO = "FIADO",

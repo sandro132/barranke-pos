@@ -13,22 +13,119 @@ import { formatoMoneda } from "../../utils/format";
 interface ItemCarrito {
   producto: ProductoDTO;
   cantidad: number;
+  // Opción elegida (ej. "Michelada"); null = normal
+  opcion: string | null;
 }
 
-function ProductoBoton({ producto, cantidad, combo, onSumar, onRestar }: {
-  producto: ProductoDTO;
+// Normal y cada opción del mismo producto son líneas distintas del carrito
+// (precio distinto) pero descuentan del mismo stock en el servidor.
+function claveCarrito(productoId: string, opcion: string | null) {
+  return `${productoId}:${opcion ?? ""}`;
+}
+
+function recargoDeOpcion(producto: ProductoDTO, opcion: string | null): number {
+  if (!opcion) return 0;
+  return producto.opciones.find((o) => o.nombre === opcion)?.recargo ?? 0;
+}
+
+function ControlCantidad({ cantidad, etiqueta, onSumar, onRestar }: {
   cantidad: number;
-  combo?: { cantidadRequerida: number; precioCombo: number };
+  etiqueta: string;
   onSumar: () => void;
   onRestar: () => void;
 }) {
+  return (
+    <div className="flex items-center justify-between">
+      <button
+        onClick={onRestar}
+        className="w-8 h-8 rounded-md bg-surface border border-border text-ink font-bold flex items-center justify-center hover:border-rock"
+        aria-label={`Quitar una unidad de ${etiqueta}`}
+      >
+        −
+      </button>
+      <span className="font-display font-bold text-ink text-lg">{cantidad}</span>
+      <button
+        onClick={onSumar}
+        className="w-8 h-8 rounded-md bg-rock text-ink font-bold flex items-center justify-center hover:bg-rock-bright"
+        aria-label={`Agregar una unidad de ${etiqueta}`}
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
+function ProductoBoton({ producto, cantidades, combo, onSumar, onRestar }: {
+  producto: ProductoDTO;
+  // cantidad en el carrito por opción ("" = normal)
+  cantidades: Map<string, number>;
+  combo?: { cantidadRequerida: number; precioCombo: number };
+  onSumar: (opcion: string | null) => void;
+  onRestar: (opcion: string | null) => void;
+}) {
+  const enCarrito = Array.from(cantidades.values()).some((n) => n > 0);
+
+  // Con opciones (ej. cerveza: Normal / Michelada): un toque en la que se pida.
+  if (producto.opciones.length > 0) {
+    const variantes = [
+      { opcion: null as string | null, etiqueta: "Normal", precio: producto.precio },
+      ...producto.opciones.map((o) => ({
+        opcion: o.nombre as string | null,
+        etiqueta: o.nombre,
+        precio: producto.precio + o.recargo,
+      })),
+    ];
+
+    return (
+      <div
+        className={`rounded-lg border p-3 flex flex-col gap-2 transition-colors ${
+          enCarrito ? "border-rock bg-rock-dim/15" : "border-border bg-surface-raised"
+        }`}
+      >
+        <p className="text-sm font-medium text-ink leading-tight">{producto.nombre}</p>
+        {combo && (
+          <p className="text-xs text-rock-bright font-medium">
+            Promo (solo normal): {combo.cantidadRequerida}× por {formatoMoneda(combo.precioCombo)}
+          </p>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          {variantes.map((v) => {
+            const cantidad = cantidades.get(v.opcion ?? "") ?? 0;
+            return (
+              <div key={v.etiqueta} className="flex flex-col gap-2">
+                <button
+                  onClick={() => onSumar(v.opcion)}
+                  className={`rounded-md border px-2 py-2 text-left hover:border-rock transition-colors ${
+                    cantidad > 0 ? "border-rock bg-rock-dim/15" : "border-border bg-surface"
+                  }`}
+                >
+                  <p className="text-xs font-semibold text-ink">{v.etiqueta}</p>
+                  <p className="text-xs text-ink-muted">{formatoMoneda(v.precio)}</p>
+                </button>
+                {cantidad > 0 && (
+                  <ControlCantidad
+                    cantidad={cantidad}
+                    etiqueta={v.opcion ? `${producto.nombre} (${v.opcion})` : producto.nombre}
+                    onSumar={() => onSumar(v.opcion)}
+                    onRestar={() => onRestar(v.opcion)}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  const cantidad = cantidades.get("") ?? 0;
   return (
     <div
       className={`rounded-lg border p-3 flex flex-col gap-2 transition-colors ${
         cantidad > 0 ? "border-rock bg-rock-dim/15" : "border-border bg-surface-raised"
       }`}
     >
-      <button onClick={onSumar} className="text-left flex-1">
+      <button onClick={() => onSumar(null)} className="text-left flex-1">
         <p className="text-sm font-medium text-ink leading-tight">{producto.nombre}</p>
         <p className="text-xs text-ink-muted mt-1">{formatoMoneda(producto.precio)}</p>
         {combo && (
@@ -39,23 +136,12 @@ function ProductoBoton({ producto, cantidad, combo, onSumar, onRestar }: {
       </button>
 
       {cantidad > 0 && (
-        <div className="flex items-center justify-between">
-          <button
-            onClick={onRestar}
-            className="w-8 h-8 rounded-md bg-surface border border-border text-ink font-bold flex items-center justify-center hover:border-rock"
-            aria-label={`Quitar una unidad de ${producto.nombre}`}
-          >
-            −
-          </button>
-          <span className="font-display font-bold text-ink text-lg">{cantidad}</span>
-          <button
-            onClick={onSumar}
-            className="w-8 h-8 rounded-md bg-rock text-ink font-bold flex items-center justify-center hover:bg-rock-bright"
-            aria-label={`Agregar una unidad de ${producto.nombre}`}
-          >
-            +
-          </button>
-        </div>
+        <ControlCantidad
+          cantidad={cantidad}
+          etiqueta={producto.nombre}
+          onSumar={() => onSumar(null)}
+          onRestar={() => onRestar(null)}
+        />
       )}
     </div>
   );
@@ -127,6 +213,9 @@ export function NuevoPedidoPage() {
   }, [productosQuery.data, categoriaActiva, busqueda]);
 
   function calcularSubtotalItem(item: ItemCarrito): number {
+    if (item.opcion) {
+      return (item.producto.precio + recargoDeOpcion(item.producto, item.opcion)) * item.cantidad;
+    }
     const combo = combosPorProducto.get(item.producto.id);
     if (combo && item.cantidad >= combo.cantidadRequerida) {
       const grupos = Math.floor(item.cantidad / combo.cantidadRequerida);
@@ -140,25 +229,38 @@ export function NuevoPedidoPage() {
   const total = items.reduce((sum, i) => sum + calcularSubtotalItem(i), 0);
   const cantidadTotal = items.reduce((sum, i) => sum + i.cantidad, 0);
 
-  function sumar(producto: ProductoDTO) {
+  // Cantidades del carrito por producto y opción, para pintar cada tarjeta.
+  const cantidadesPorProducto = useMemo(() => {
+    const mapa = new Map<string, Map<string, number>>();
+    for (const item of Object.values(carrito)) {
+      const porOpcion = mapa.get(item.producto.id) ?? new Map<string, number>();
+      porOpcion.set(item.opcion ?? "", item.cantidad);
+      mapa.set(item.producto.id, porOpcion);
+    }
+    return mapa;
+  }, [carrito]);
+
+  function sumar(producto: ProductoDTO, opcion: string | null = null) {
+    const clave = claveCarrito(producto.id, opcion);
     setCarrito((prev) => {
-      const actual = prev[producto.id];
+      const actual = prev[clave];
       return {
         ...prev,
-        [producto.id]: { producto, cantidad: (actual?.cantidad ?? 0) + 1 },
+        [clave]: { producto, opcion, cantidad: (actual?.cantidad ?? 0) + 1 },
       };
     });
   }
 
-  function restar(producto: ProductoDTO) {
+  function restar(producto: ProductoDTO, opcion: string | null = null) {
+    const clave = claveCarrito(producto.id, opcion);
     setCarrito((prev) => {
-      const actual = prev[producto.id];
+      const actual = prev[clave];
       if (!actual) return prev;
       if (actual.cantidad <= 1) {
-        const { [producto.id]: _omitido, ...resto } = prev;
+        const { [clave]: _omitido, ...resto } = prev;
         return resto;
       }
-      return { ...prev, [producto.id]: { producto, cantidad: actual.cantidad - 1 } };
+      return { ...prev, [clave]: { ...actual, cantidad: actual.cantidad - 1 } };
     });
   }
 
@@ -166,7 +268,11 @@ export function NuevoPedidoPage() {
     mutationFn: () =>
       crearPedido(
         id!,
-        items.map((i) => ({ productoId: i.producto.id, cantidad: i.cantidad }))
+        items.map((i) => ({
+          productoId: i.producto.id,
+          cantidad: i.cantidad,
+          opcion: i.opcion ?? undefined,
+        }))
       ),
     // Si falla por conexión (wifi cortado, timeout), reintenta solo hasta 4
     // veces con espera creciente (1s, 2s, 4s, 8s) antes de rendirse — así un
@@ -242,10 +348,10 @@ export function NuevoPedidoPage() {
               <ProductoBoton
                 key={p.id}
                 producto={p}
-                cantidad={carrito[p.id]?.cantidad ?? 0}
+                cantidades={cantidadesPorProducto.get(p.id) ?? new Map<string, number>()}
                 combo={combosPorProducto.get(p.id)}
-                onSumar={() => sumar(p)}
-                onRestar={() => restar(p)}
+                onSumar={(opcion) => sumar(p, opcion)}
+                onRestar={(opcion) => restar(p, opcion)}
               />
             ))}
           </div>
@@ -266,9 +372,13 @@ export function NuevoPedidoPage() {
           ) : (
             <ul className="flex flex-col gap-3">
               {items.map((item) => (
-                <li key={item.producto.id} className="flex items-center justify-between text-sm">
+                <li
+                  key={claveCarrito(item.producto.id, item.opcion)}
+                  className="flex items-center justify-between text-sm"
+                >
                   <span className="text-ink">
                     {item.cantidad}× {item.producto.nombre}
+                    {item.opcion ? ` (${item.opcion})` : ""}
                   </span>
                   <span className="text-ink-muted">
                     {formatoMoneda(calcularSubtotalItem(item))}

@@ -6,19 +6,13 @@ export interface MovimientoConsumoInternoDTO {
   motivo: string | null;
   fecha: string;
   producto: { nombre: string; costo: number } | null;
-  ingrediente: { nombre: string; costoUnitario: number } | null;
   usuario: { id: string; nombre: string } | null;
 }
 
-export function registrarConsumoInterno(
-  productoId: string | undefined,
-  ingredienteId: string | undefined,
-  cantidad: number,
-  motivo?: string
-) {
+export function registrarConsumoInterno(productoId: string, cantidad: number, motivo?: string) {
   return apiRequest<MovimientoConsumoInternoDTO>("/consumo-interno", {
     method: "POST",
-    body: { productoId, ingredienteId, cantidad, motivo },
+    body: { productoId, cantidad, motivo },
   });
 }
 

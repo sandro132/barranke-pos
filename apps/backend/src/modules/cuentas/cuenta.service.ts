@@ -236,13 +236,14 @@ export async function obtenerPrecuenta(cuentaId: string) {
       if (item.estado === EstadoPedido.CANCELADO) continue;
       const precioUnitario = Number(item.precioUnitario);
       const subtotal = precioUnitario * item.cantidad;
-      const existente = itemsPorProducto.get(item.productoId);
+      const clave = `${item.productoId}:${item.opcion ?? ""}`;
+      const existente = itemsPorProducto.get(clave);
       if (existente) {
         existente.cantidad += item.cantidad;
         existente.subtotal += subtotal;
       } else {
-        itemsPorProducto.set(item.productoId, {
-          nombre: item.producto.nombre,
+        itemsPorProducto.set(clave, {
+          nombre: item.opcion ? `${item.producto.nombre} (${item.opcion})` : item.producto.nombre,
           cantidad: item.cantidad,
           precioUnitario,
           subtotal,

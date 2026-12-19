@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../middlewares/errorHandler";
 import { TipoMovimientoCuentaCliente } from "@barranke/shared";
@@ -14,7 +15,11 @@ import {
  * El resto (nombre, teléfono, cumpleaños) sigue siendo CRUD simple.
  */
 export async function listarClientes() {
-  const clientes = await prisma.cliente.findMany({ orderBy: { nombre: "asc" } });
+  // Los archivados (con historial, "eliminados") no aparecen en la lista.
+  const clientes = await prisma.cliente.findMany({
+    where: { activo: true },
+    orderBy: { nombre: "asc" },
+  });
   const movimientos = await prisma.movimientoCuentaCliente.findMany();
 
   const saldos = new Map<string, number>();
@@ -36,13 +41,21 @@ export async function obtenerCliente(id: string) {
 }
 
 export async function crearCliente(data: CrearClienteInput) {
-  return prisma.cliente.create({
-    data: {
-      nombre: data.nombre,
-      telefono: data.telefono,
-      cumpleanos: data.cumpleanos ? new Date(`${data.cumpleanos}T00:00:00`) : undefined,
-    },
-  });
+  try {
+    return await prisma.cliente.create({
+      data: {
+        nombre: data.nombre,
+        // Un teléfono vacío se guarda como "sin teléfono" (null): el teléfono es único.
+        telefono: data.telefono?.trim() || undefined,
+        cumpleanos: data.cumpleanos ? new Date(`${data.cumpleanos}T00:00:00`) : undefined,
+      },
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      throw new AppError("Ya existe un cliente con ese teléfono", 409);
+    }
+    throw error;
+  }
 }
 
 export async function actualizarCliente(id: string, data: ActualizarClienteInput) {
@@ -57,9 +70,39 @@ export async function actualizarCliente(id: string, data: ActualizarClienteInput
   });
 }
 
+/**
+ * Elimina un cliente. Reglas:
+ *  - Si todavía debe plata (o tiene saldo a favor) NO se puede: primero hay
+ *    que saldar la cuenta con un abono.
+ *  - Si nunca tuvo ventas ni movimientos, se borra de verdad.
+ *  - Si ya tiene historial (ventas, fiados pagados), se archiva: deja de
+ *    aparecer en las listas pero sus ventas y tickets viejos siguen intactos.
+ */
 export async function eliminarCliente(id: string) {
   await obtenerCliente(id);
+
+  const { saldo } = await obtenerCuenta(id);
+  if (saldo !== 0) {
+    throw new AppError(
+      saldo > 0
+        ? "No se puede eliminar: este cliente todavía debe plata. Registra el abono para saldar su cuenta primero."
+        : "No se puede eliminar: este cliente tiene saldo a favor. Ajusta su cuenta primero.",
+      400
+    );
+  }
+
+  const [ventas, movimientos] = await Promise.all([
+    prisma.venta.count({ where: { clienteId: id } }),
+    prisma.movimientoCuentaCliente.count({ where: { clienteId: id } }),
+  ]);
+
+  if (ventas + movimientos > 0) {
+    await prisma.cliente.update({ where: { id }, data: { activo: false } });
+    return { accion: "archivado" as const };
+  }
+
   await prisma.cliente.delete({ where: { id } });
+  return { accion: "eliminado" as const };
 }
 
 /**

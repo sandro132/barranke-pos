@@ -6,14 +6,11 @@ import { Input } from "./ui/Input";
 import { formatoMoneda } from "../utils/format";
 import { ApiError } from "../services/api";
 import { cambiarMetodoPago, dividirPagoVenta } from "../services/ventaService";
-import { listarClientes } from "../services/clienteService";
+import { SelectorClienteFiado } from "./SelectorClienteFiado";
 
 const METODOS_PAGO = [
   { valor: "EFECTIVO", etiqueta: "Efectivo" },
-  { valor: "TRANSFERENCIA_BANCOLOMBIA", etiqueta: "Transferencia Bancolombia" },
-  { valor: "NEQUI", etiqueta: "Nequi" },
-  { valor: "DAVIPLATA", etiqueta: "Daviplata" },
-  { valor: "OTRO", etiqueta: "Otro" },
+  { valor: "TRANSFERENCIA", etiqueta: "Transferencia" },
   { valor: "FIADO", etiqueta: "Fiado" },
 ];
 
@@ -52,12 +49,6 @@ export function CambiarMetodoPagoModal({
   const [dividiendo, setDividiendo] = useState(false);
   const [partes, setPartes] = useState<ParteDividida[]>([]);
   const [error, setError] = useState<string | null>(null);
-
-  const clientesQuery = useQuery({
-    queryKey: ["clientes"],
-    queryFn: listarClientes,
-    enabled: !!venta && (metodoPago === "FIADO" || dividiendo),
-  });
 
   function cerrar() {
     setError(null);
@@ -151,18 +142,7 @@ export function CambiarMetodoPagoModal({
             {metodoPago === "FIADO" && (
               <div className="flex flex-col gap-1.5">
                 <label className="text-sm font-medium text-ink-muted">¿A quién se le fía?</label>
-                <select
-                  value={clienteId}
-                  onChange={(e) => setClienteId(e.target.value)}
-                  className="bg-surface border border-border rounded-md px-4 py-3 text-ink focus:border-rock transition-colors"
-                >
-                  <option value="">Selecciona un cliente...</option>
-                  {clientesQuery.data?.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nombre}
-                    </option>
-                  ))}
-                </select>
+                <SelectorClienteFiado value={clienteId} onChange={setClienteId} />
               </div>
             )}
           </>
@@ -217,22 +197,15 @@ export function CambiarMetodoPagoModal({
                   ))}
                 </div>
                 {parte.metodoPago === "FIADO" && (
-                  <select
+                  <SelectorClienteFiado
+                    compacto
                     value={parte.clienteId}
-                    onChange={(e) => {
+                    onChange={(clienteId) => {
                       const nuevas = [...partes];
-                      nuevas[idx] = { ...nuevas[idx], clienteId: e.target.value };
+                      nuevas[idx] = { ...nuevas[idx], clienteId };
                       setPartes(nuevas);
                     }}
-                    className="bg-surface border border-border rounded-md px-3 py-2 text-sm text-ink focus:border-rock transition-colors"
-                  >
-                    <option value="">Selecciona un cliente...</option>
-                    {clientesQuery.data?.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nombre}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 )}
               </div>
             ))}

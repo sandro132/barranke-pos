@@ -6,12 +6,8 @@ import { obtenerTicket } from "../../services/ventaService";
 
 const ETIQUETAS_METODO: Record<string, string> = {
   EFECTIVO: "Efectivo",
-  TRANSFERENCIA_BANCOLOMBIA: "Transferencia Bancolombia",
-  NEQUI: "Nequi",
-  DAVIPLATA: "Daviplata",
-  TARJETA: "Tarjeta",
+  TRANSFERENCIA: "Transferencia",
   FIADO: "Fiado",
-  OTRO: "Otro",
 };
 
 export function TicketPage() {

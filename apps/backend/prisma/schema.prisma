@@ -116,14 +116,19 @@ model Producto {
   // Decimal para dinero en COP. En la práctica se maneja sin decimales (ej. 8000.00 = $8.000)
   precio        Decimal
   costo         Decimal
-  stock         Decimal @default(0) // relevante solo si no tiene receta (ej. cerveza)
+  stock         Decimal @default(0)
   stockMinimo   Decimal @default(0) // para la alerta de "stock bajo" (0 = sin alerta)
+  // false = no se lleva conteo de este producto (ej. hamburguesas, cócteles):
+  // al vender no se descuenta ni se bloquea por "sin stock".
+  controlaStock Boolean @default(true)
   unidad        String
   imagenUrl     String?
   activo        Boolean @default(true)
   codigoInterno String  @unique // SKU autogenerado, ej. CERV-001
 
-  receta      RecetaItem[]
+  // Opciones/variantes (ej. cerveza: "Michelada" +$1.000). Al pedirlo se puede
+  // elegir Normal (sin opción) u otra; todas descuentan del MISMO stock.
+  opciones    ProductoOpcion[]
   itemsPedido ItemPedido[]
   movimientos MovimientoInventario[]
   itemsCompra ItemCompra[]
@@ -134,35 +139,19 @@ model Producto {
 }
 
 // =========================
-// INGREDIENTES Y RECETAS
+// OPCIONES DE PRODUCTO (VARIANTES)
 // =========================
 
-model Ingrediente {
-  id     String @id @default(cuid())
-  nombre String
-  /// Valores válidos: UNIDAD | GRAMO | KILOGRAMO | MILILITRO | LITRO | ONZA | BOTELLA
-  unidad        String
-  stock         Decimal @default(0)
-  stockMinimo   Decimal @default(0)
-  costoUnitario Decimal @default(0)
+model ProductoOpcion {
+  id         String   @id @default(cuid())
+  productoId String
+  producto   Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  nombre     String
+  // Valor que se suma al precio del producto al elegir esta opción (0 = mismo precio)
+  recargo    Decimal  @default(0)
+  orden      Int      @default(0)
 
-  usadoEnRecetas RecetaItem[]
-  movimientos    MovimientoInventario[]
-  itemsCompra    ItemCompra[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model RecetaItem {
-  id            String      @id @default(cuid())
-  productoId    String
-  producto      Producto    @relation(fields: [productoId], references: [id])
-  ingredienteId String
-  ingrediente   Ingrediente @relation(fields: [ingredienteId], references: [id])
-  cantidad      Decimal
-
-  @@unique([productoId, ingredienteId])
+  @@unique([productoId, nombre])
 }
 
 // =========================
@@ -178,10 +167,8 @@ model MovimientoInventario {
   motivo   String?
   fecha    DateTime @default(now())
 
-  productoId    String?
-  producto      Producto?    @relation(fields: [productoId], references: [id])
-  ingredienteId String?
-  ingrediente   Ingrediente? @relation(fields: [ingredienteId], references: [id])
+  productoId String?
+  producto   Producto? @relation(fields: [productoId], references: [id])
 
   // Si este movimiento vino de una compra, queda vinculado a ella — así, si
   // la compra se anula después, se puede borrar exactamente estos
@@ -232,6 +219,9 @@ model ItemPedido {
   /// Valores válidos: PENDIENTE | PREPARANDO | LISTO | ENTREGADO | CANCELADO
   estado String  @default("PENDIENTE")
   notas  String?
+  // Nombre de la opción elegida (ej. "Michelada"); null = normal. Se guarda el
+  // texto (no un vínculo) para que el historial sobreviva si luego se borra la opción.
+  opcion String?
 }
 
 // =========================
@@ -247,7 +237,7 @@ model Venta {
   subtotal  Decimal
   descuento Decimal @default(0)
   total     Decimal
-  /// Valores válidos: EFECTIVO | TRANSFERENCIA_BANCOLOMBIA | NEQUI | DAVIPLATA | TARJETA | OTRO | FIADO
+  /// Valores válidos: EFECTIVO | TRANSFERENCIA | FIADO
   metodoPago String
   fecha      DateTime @default(now())
 
@@ -339,10 +329,8 @@ model ItemCompra {
   id            String       @id @default(cuid())
   compraId      String
   compra        Compra       @relation(fields: [compraId], references: [id])
-  productoId    String?
-  producto      Producto?    @relation(fields: [productoId], references: [id])
-  ingredienteId String?
-  ingrediente   Ingrediente? @relation(fields: [ingredienteId], references: [id])
+  productoId String?
+  producto   Producto? @relation(fields: [productoId], references: [id])
   cantidad      Decimal
   costoUnitario Decimal
 }
@@ -383,6 +371,8 @@ model Cliente {
   nombre     String
   telefono   String?   @unique
   cumpleanos DateTime?
+  // false = archivado (tiene historial, no se puede borrar de verdad): no sale en listas
+  activo     Boolean   @default(true)
   createdAt  DateTime  @default(now())
 
   ventas             Venta[]

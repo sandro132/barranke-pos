@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "../../components/ui/Card";
 import { listarCuentas } from "../../services/cuentaService";
-import { listarIngredientes } from "../../services/ingredienteService";
+import { listarProductos } from "../../services/productoService";
 import { listarParaCocina, listarParaBarra } from "../../services/pedidoService";
 import { obtenerCajaActual } from "../../services/cajaService";
 import { formatoMoneda } from "../../utils/format";
@@ -19,8 +19,11 @@ function StatCard({ label, value, hint }: { label: string; value: string | numbe
 export function DashboardPage() {
   const cuentas = useQuery({ queryKey: ["cuentas"], queryFn: listarCuentas });
   const stockBajo = useQuery({
-    queryKey: ["ingredientes", "stockBajo"],
-    queryFn: () => listarIngredientes(true),
+    queryKey: ["productos", "stockBajo"],
+    queryFn: async () =>
+      (await listarProductos({ activo: true })).filter(
+        (p) => p.controlaStock && p.stockMinimo > 0 && p.stock <= p.stockMinimo
+      ),
   });
   const cocina = useQuery({ queryKey: ["pedidos", "cocina"], queryFn: listarParaCocina });
   const barra = useQuery({ queryKey: ["pedidos", "barra"], queryFn: listarParaBarra });
@@ -49,7 +52,7 @@ export function DashboardPage() {
           hint="Cocina + Barra"
         />
         <StatCard
-          label="Ingredientes con stock bajo"
+          label="Productos con stock bajo"
           value={stockBajo.isLoading ? "—" : stockBajo.data?.length ?? 0}
         />
         <StatCard
@@ -65,11 +68,11 @@ export function DashboardPage() {
             Alerta de inventario bajo
           </h2>
           <ul className="flex flex-col gap-1.5">
-            {stockBajo.data.map((ing) => (
-              <li key={ing.id} className="text-sm text-ink flex justify-between">
-                <span>{ing.nombre}</span>
+            {stockBajo.data.map((p) => (
+              <li key={p.id} className="text-sm text-ink flex justify-between">
+                <span>{p.nombre}</span>
                 <span className="text-ink-muted">
-                  {ing.stock} {ing.unidad.toLowerCase()} (mínimo: {ing.stockMinimo})
+                  {p.stock} {p.unidad.toLowerCase()} (mínimo: {p.stockMinimo})
                 </span>
               </li>
             ))}

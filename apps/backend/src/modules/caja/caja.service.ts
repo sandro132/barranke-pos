@@ -107,7 +107,7 @@ export async function eliminarMovimiento(id: string) {
  * Arma el resumen financiero de una caja: ingresos/gastos manuales, ventas
  * desglosadas por método de pago, y el monto de efectivo que DEBERÍA haber
  * en la caja física en este momento (arqueo). Solo las ventas en EFECTIVO
- * cuentan para ese cálculo — una venta por Nequi o transferencia no mueve
+ * cuentan para ese cálculo — una venta por transferencia no mueve
  * el efectivo físico de la caja.
  */
 async function construirResumen(cajaId: string, montoInicial: unknown, fechaApertura: Date) {
@@ -131,7 +131,7 @@ async function construirResumen(cajaId: string, montoInicial: unknown, fechaAper
   }
   const ingresos = Object.values(ingresosPorMetodo).reduce((sum, v) => sum + v, 0);
   // Solo lo que de verdad fue en EFECTIVO afecta lo que debe haber en la
-  // caja física — un ingreso por Nequi no mete plata física a la caja.
+  // caja física — un ingreso por transferencia no mete plata física a la caja.
   const ingresosEfectivo = ingresosPorMetodo[MetodoPago.EFECTIVO] ?? 0;
 
   const gastosPorMetodo: Record<string, number> = {};

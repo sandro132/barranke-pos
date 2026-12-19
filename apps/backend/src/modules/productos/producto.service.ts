@@ -4,7 +4,7 @@ import { ActualizarProductoInput, CrearProductoInput } from "./producto.schema";
 
 const INCLUDE_PRODUCTO_COMPLETO = {
   categoria: true,
-  receta: { include: { ingrediente: true } },
+  opciones: { orderBy: [{ orden: "asc" as const }, { nombre: "asc" as const }] },
 };
 
 /**
@@ -84,6 +84,10 @@ export async function crearProducto(data: CrearProductoInput) {
       stockMinimo: data.stockMinimo,
       unidad: data.unidad,
       imagenUrl: data.imagenUrl ?? null,
+      controlaStock: data.controlaStock,
+      opciones: {
+        create: data.opciones.map((o, i) => ({ nombre: o.nombre, recargo: o.recargo, orden: i })),
+      },
       codigoInterno,
     },
     include: INCLUDE_PRODUCTO_COMPLETO,
@@ -99,10 +103,30 @@ export async function actualizarProducto(id: string, data: ActualizarProductoInp
   const cambioDeCategoria = data.categoriaId && data.categoriaId !== productoActual.categoriaId;
   const codigoInterno = cambioDeCategoria ? await generarSiguienteSku(data.categoriaId!) : undefined;
 
-  return prisma.producto.update({
-    where: { id },
-    data: { ...data, codigoInterno },
-    include: INCLUDE_PRODUCTO_COMPLETO,
+  // Las opciones se reemplazan completas (se borran y se vuelven a crear). Es
+  // seguro: los pedidos viejos guardan el NOMBRE de la opción, no un vínculo.
+  const { opciones, ...resto } = data;
+
+  return prisma.$transaction(async (tx) => {
+    if (opciones !== undefined) {
+      await tx.productoOpcion.deleteMany({ where: { productoId: id } });
+      if (opciones.length > 0) {
+        await tx.productoOpcion.createMany({
+          data: opciones.map((o, i) => ({
+            productoId: id,
+            nombre: o.nombre,
+            recargo: o.recargo,
+            orden: i,
+          })),
+        });
+      }
+    }
+
+    return tx.producto.update({
+      where: { id },
+      data: { ...resto, codigoInterno },
+      include: INCLUDE_PRODUCTO_COMPLETO,
+    });
   });
 }
 
@@ -129,4 +153,36 @@ export async function reactivarProducto(id: string) {
     data: { activo: true },
     include: INCLUDE_PRODUCTO_COMPLETO,
   });
+}
+
+/**
+ * Elimina un producto de verdad SOLO si nunca se usó (sin pedidos, compras ni
+ * movimientos de inventario). Si ya tiene historial, borrarlo dañaría los
+ * reportes y tickets viejos, así que en ese caso se desactiva (se oculta).
+ */
+export async function eliminarProducto(id: string) {
+  await obtenerProductoPorId(id);
+
+  const [pedidos, compras, movimientos] = await Promise.all([
+    prisma.itemPedido.count({ where: { productoId: id } }),
+    prisma.itemCompra.count({ where: { productoId: id } }),
+    prisma.movimientoInventario.count({ where: { productoId: id } }),
+  ]);
+
+  if (pedidos + compras + movimientos > 0) {
+    const producto = await prisma.producto.update({
+      where: { id },
+      data: { activo: false },
+      include: INCLUDE_PRODUCTO_COMPLETO,
+    });
+    return { accion: "desactivado" as const, producto };
+  }
+
+  // Las opciones se borran solas (cascada); las promociones del producto no
+  // tendrían sentido sin él.
+  await prisma.$transaction([
+    prisma.promocion.deleteMany({ where: { productoId: id } }),
+    prisma.producto.delete({ where: { id } }),
+  ]);
+  return { accion: "eliminado" as const };
 }

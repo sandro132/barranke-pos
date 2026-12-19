@@ -23,20 +23,13 @@ import { CambiarMetodoPagoModal, VentaParaCorregir } from "../../components/Camb
 
 const METODOS_MOVIMIENTO = [
   { valor: "EFECTIVO", etiqueta: "Efectivo" },
-  { valor: "TRANSFERENCIA_BANCOLOMBIA", etiqueta: "Transferencia Bancolombia" },
-  { valor: "NEQUI", etiqueta: "Nequi" },
-  { valor: "DAVIPLATA", etiqueta: "Daviplata" },
-  { valor: "OTRO", etiqueta: "Otro" },
+  { valor: "TRANSFERENCIA", etiqueta: "Transferencia" },
 ];
 
 const ETIQUETAS_METODO: Record<string, string> = {
   EFECTIVO: "Efectivo",
-  TRANSFERENCIA_BANCOLOMBIA: "Transferencia",
-  NEQUI: "Nequi",
-  DAVIPLATA: "Daviplata",
-  TARJETA: "Tarjeta",
+  TRANSFERENCIA: "Transferencia",
   FIADO: "Fiado",
-  OTRO: "Otro",
 };
 
 function FilaResumen({ etiqueta, valor, resaltado }: { etiqueta: string; valor: number; resaltado?: boolean }) {
@@ -186,7 +179,6 @@ export function CajaPage() {
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "reportes" });
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "clientes" });
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "productos" });
-      queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "ingredientes" });
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "cuentas" });
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "cuenta" });
     },

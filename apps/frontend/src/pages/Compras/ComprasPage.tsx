@@ -92,7 +92,6 @@ export function ComprasPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["compras"] });
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "productos" });
-      queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "ingredientes" });
     },
   });
 
@@ -157,7 +156,7 @@ export function ComprasPage() {
               </div>
               <ul className="flex flex-col gap-1 mt-2">
                 {compra.items.map((item) => {
-                  const nombre = item.producto?.nombre ?? item.ingrediente?.nombre ?? "—";
+                  const nombre = item.producto?.nombre ?? "—";
                   return (
                     <li key={item.id} className="flex items-center justify-between text-sm">
                       <span className="text-ink-muted">

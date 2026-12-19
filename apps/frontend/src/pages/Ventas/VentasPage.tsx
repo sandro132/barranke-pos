@@ -8,12 +8,8 @@ import { CambiarMetodoPagoModal, VentaParaCorregir } from "../../components/Camb
 
 const ETIQUETAS_METODO: Record<string, string> = {
   EFECTIVO: "Efectivo",
-  TRANSFERENCIA_BANCOLOMBIA: "Transferencia",
-  NEQUI: "Nequi",
-  DAVIPLATA: "Daviplata",
-  TARJETA: "Tarjeta",
+  TRANSFERENCIA: "Transferencia",
   FIADO: "Fiado",
-  OTRO: "Otro",
 };
 
 type Preset = "hoy" | "semana" | "mes" | "todas";
@@ -61,7 +57,6 @@ export function VentasPage() {
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "reportes" });
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "clientes" });
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "productos" });
-      queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "ingredientes" });
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "cuentas" });
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "cuenta" });
     },

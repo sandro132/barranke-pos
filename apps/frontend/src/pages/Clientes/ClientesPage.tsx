@@ -105,9 +105,19 @@ export function ClientesPage() {
 
   const { data: clientes, isLoading } = useQuery({ queryKey: ["clientes"], queryFn: listarClientes });
 
+  const [aviso, setAviso] = useState<string | null>(null);
+
   const eliminarMutation = useMutation({
     mutationFn: (id: string) => eliminarCliente(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["clientes"] }),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ["clientes"] });
+      setAviso(
+        res.accion === "archivado"
+          ? "Ese cliente tiene historial, así que se archivó (ya no aparece en la lista) y se conservó su historial."
+          : "Cliente eliminado."
+      );
+    },
+    onError: (err) => setAviso(err instanceof ApiError ? err.message : "No se pudo eliminar el cliente"),
   });
 
   return (
@@ -130,6 +140,15 @@ export function ClientesPage() {
           + Nuevo cliente
         </Button>
       </header>
+
+      {aviso && (
+        <div className="mb-4 flex items-start justify-between gap-3 rounded-md border border-border bg-surface-raised px-4 py-3 text-sm text-ink">
+          <span>{aviso}</span>
+          <button onClick={() => setAviso(null)} className="text-ink-muted hover:text-ink" aria-label="Cerrar aviso">
+            ×
+          </button>
+        </div>
+      )}
 
       {isLoading ? (
         <p className="text-sm text-ink-muted">Cargando...</p>
@@ -175,7 +194,12 @@ export function ClientesPage() {
                   <Button
                     variant="secondary"
                     className="text-rock-bright"
-                    onClick={() => eliminarMutation.mutate(c.id)}
+                    onClick={() => {
+                      if (window.confirm(`¿Eliminar a "${c.nombre}"? Si tiene historial se archiva; si debe plata no se puede eliminar.`)) {
+                        setAviso(null);
+                        eliminarMutation.mutate(c.id);
+                      }
+                    }}
                     disabled={eliminarMutation.isPending}
                   >
                     Eliminar

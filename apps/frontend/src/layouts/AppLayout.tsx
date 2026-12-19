@@ -14,7 +14,6 @@ const NAV_ITEMS = [
   { to: "/consumo-interno", label: "Consumo interno", roles: ["MESERO", "COCINA", "BAR"] },
   { to: "/clientes", label: "Clientes", roles: ["MESERO"] },
   { to: "/productos", label: "Productos", roles: [] as string[] },
-  { to: "/ingredientes", label: "Ingredientes", roles: [] as string[] },
   { to: "/caja", label: "Caja", roles: [] as string[] },
   { to: "/ventas", label: "Ventas", roles: [] as string[] },
   { to: "/compras", label: "Compras", roles: [] as string[] },

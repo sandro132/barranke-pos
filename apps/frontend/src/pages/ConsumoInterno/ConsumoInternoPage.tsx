@@ -7,11 +7,9 @@ import { Modal } from "../../components/ui/Modal";
 import { formatoMoneda } from "../../utils/format";
 import { ApiError } from "../../services/api";
 import { listarProductos, ProductoDTO } from "../../services/productoService";
-import { listarIngredientes, IngredienteDTO } from "../../services/ingredienteService";
 import { listarConsumoInterno, registrarConsumoInterno } from "../../services/consumoInternoService";
 
-type Tipo = "producto" | "ingrediente";
-type Seleccion = { tipo: Tipo; id: string; nombre: string; stock: number; unidad: string } | null;
+type Seleccion = { id: string; nombre: string; stock: number; unidad: string; controlaStock: boolean } | null;
 
 function RegistrarModal({ seleccion, onClose }: { seleccion: Seleccion; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -21,15 +19,9 @@ function RegistrarModal({ seleccion, onClose }: { seleccion: Seleccion; onClose:
 
   const mutation = useMutation({
     mutationFn: () =>
-      registrarConsumoInterno(
-        seleccion!.tipo === "producto" ? seleccion!.id : undefined,
-        seleccion!.tipo === "ingrediente" ? seleccion!.id : undefined,
-        Number(cantidad),
-        motivo || undefined
-      ),
+      registrarConsumoInterno(seleccion!.id, Number(cantidad), motivo || undefined),
     onSuccess: () => {
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "productos" });
-      queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "ingredientes" });
       queryClient.invalidateQueries({ queryKey: ["consumo-interno"] });
       setCantidad("");
       setMotivo("");
@@ -42,7 +34,9 @@ function RegistrarModal({ seleccion, onClose }: { seleccion: Seleccion; onClose:
     <Modal open={!!seleccion} onClose={onClose} title={`Consumo interno — ${seleccion?.nombre ?? ""}`}>
       <div className="flex flex-col gap-4">
         <p className="text-sm text-ink-muted">
-          Stock actual: {seleccion?.stock} {seleccion?.unidad.toLowerCase()}
+          {seleccion?.controlaStock
+            ? `Stock actual: ${seleccion?.stock} ${seleccion?.unidad.toLowerCase()}`
+            : "Este producto no lleva conteo de stock; solo se registra el consumo."}
         </p>
         <Input
           type="number"
@@ -75,12 +69,10 @@ function RegistrarModal({ seleccion, onClose }: { seleccion: Seleccion; onClose:
 }
 
 export function ConsumoInternoPage() {
-  const [tab, setTab] = useState<Tipo>("producto");
   const [busqueda, setBusqueda] = useState("");
   const [seleccion, setSeleccion] = useState<Seleccion>(null);
 
   const productosQuery = useQuery({ queryKey: ["productos", "activos-ci"], queryFn: () => listarProductos({ activo: true }) });
-  const ingredientesQuery = useQuery({ queryKey: ["ingredientes", "todos"], queryFn: () => listarIngredientes() });
   const recientesQuery = useQuery({ queryKey: ["consumo-interno"], queryFn: () => listarConsumoInterno() });
 
   const productosFiltrados = useMemo(
@@ -90,14 +82,6 @@ export function ConsumoInternoPage() {
       ),
     [productosQuery.data, busqueda]
   );
-  const ingredientesFiltrados = useMemo(
-    () =>
-      (ingredientesQuery.data ?? []).filter((i: IngredienteDTO) =>
-        i.nombre.toLowerCase().includes(busqueda.trim().toLowerCase())
-      ),
-    [ingredientesQuery.data, busqueda]
-  );
-
   return (
     <div className="p-8">
       <header className="mb-6">
@@ -105,66 +89,38 @@ export function ConsumoInternoPage() {
           Consumo interno
         </h1>
         <p className="text-ink-muted text-sm mt-1">
-          Para cuando el personal toma algo sin pagarlo — descuenta el inventario, sin mezclarse con las
+          Para cuando el personal toma algo sin pagarlo — descuenta el stock del producto, sin mezclarse con las
           ventas reales
         </p>
       </header>
 
-      <div className="flex gap-2 mb-4">
-        <button
-          onClick={() => setTab("producto")}
-          className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-            tab === "producto" ? "bg-rock text-ink" : "bg-surface-raised text-ink-muted hover:text-ink"
-          }`}
-        >
-          Productos
-        </button>
-        <button
-          onClick={() => setTab("ingrediente")}
-          className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-            tab === "ingrediente" ? "bg-rock text-ink" : "bg-surface-raised text-ink-muted hover:text-ink"
-          }`}
-        >
-          Ingredientes
-        </button>
-      </div>
-
       <div className="mb-4 max-w-sm">
         <Input
-          placeholder={tab === "producto" ? "Buscar producto..." : "Buscar ingrediente..."}
+          placeholder="Buscar producto..."
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
         />
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 mb-8">
-        {tab === "producto"
-          ? productosFiltrados.map((p) => (
-              <button
-                key={p.id}
-                onClick={() =>
-                  setSeleccion({ tipo: "producto", id: p.id, nombre: p.nombre, stock: p.stock, unidad: p.unidad })
-                }
-                className="text-left rounded-lg border border-border bg-surface-raised p-3 hover:border-rock transition-colors"
-              >
-                <p className="text-sm font-medium text-ink leading-tight">{p.nombre}</p>
-                <p className="text-xs text-ink-muted mt-1">Stock: {p.stock}</p>
-              </button>
-            ))
-          : ingredientesFiltrados.map((i) => (
-              <button
-                key={i.id}
-                onClick={() =>
-                  setSeleccion({ tipo: "ingrediente", id: i.id, nombre: i.nombre, stock: i.stock, unidad: i.unidad })
-                }
-                className="text-left rounded-lg border border-border bg-surface-raised p-3 hover:border-rock transition-colors"
-              >
-                <p className="text-sm font-medium text-ink leading-tight">{i.nombre}</p>
-                <p className="text-xs text-ink-muted mt-1">
-                  Stock: {i.stock} {i.unidad.toLowerCase()}
-                </p>
-              </button>
-            ))}
+        {productosFiltrados.map((p) => (
+          <button
+            key={p.id}
+            onClick={() =>
+              setSeleccion({
+                id: p.id,
+                nombre: p.nombre,
+                stock: p.stock,
+                unidad: p.unidad,
+                controlaStock: p.controlaStock,
+              })
+            }
+            className="text-left rounded-lg border border-border bg-surface-raised p-3 hover:border-rock transition-colors"
+          >
+            <p className="text-sm font-medium text-ink leading-tight">{p.nombre}</p>
+            {p.controlaStock && <p className="text-xs text-ink-muted mt-1">Stock: {p.stock}</p>}
+          </button>
+        ))}
       </div>
 
       <Card>
@@ -176,8 +132,8 @@ export function ConsumoInternoPage() {
         )}
         <div className="flex flex-col gap-2">
           {recientesQuery.data?.slice(0, 20).map((m) => {
-            const nombre = m.producto?.nombre ?? m.ingrediente?.nombre ?? "—";
-            const costoUnitario = m.producto?.costo ?? m.ingrediente?.costoUnitario ?? 0;
+            const nombre = m.producto?.nombre ?? "—";
+            const costoUnitario = m.producto?.costo ?? 0;
             return (
               <div key={m.id} className="flex items-center justify-between text-sm border-b border-border pb-2 last:border-0">
                 <div>

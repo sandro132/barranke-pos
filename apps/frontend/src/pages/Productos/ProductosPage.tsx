@@ -8,13 +8,13 @@ import {
   actualizarProducto,
   crearProducto,
   desactivarProducto,
+  eliminarProducto,
   listarProductos,
   ProductoDTO,
   reactivarProducto,
 } from "../../services/productoService";
 import { ApiError } from "../../services/api";
 import { ProductoFormModal, ProductoFormValues } from "./ProductoFormModal";
-import { RecetaModal } from "./RecetaModal";
 import { CategoriasModal } from "./CategoriasModal";
 
 export function ProductosPage() {
@@ -22,9 +22,9 @@ export function ProductosPage() {
   const [modalAbierto, setModalAbierto] = useState(false);
   const [modalCategoriasAbierto, setModalCategoriasAbierto] = useState(false);
   const [productoEditando, setProductoEditando] = useState<ProductoDTO | null>(null);
-  const [productoReceta, setProductoReceta] = useState<ProductoDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState("");
+  const [aviso, setAviso] = useState<string | null>(null);
 
   // Trae todos, activos e inactivos, para poder reactivarlos desde acá.
   const productosQuery = useQuery({ queryKey: ["productos", "gestion"], queryFn: () => listarProductos() });
@@ -49,6 +49,8 @@ export function ProductosPage() {
         stock: Number(valores.stock),
         stockMinimo: Number(valores.stockMinimo),
         unidad: valores.unidad,
+        controlaStock: valores.controlaStock,
+        opciones: valores.opciones.map((o) => ({ nombre: o.nombre.trim(), recargo: Number(o.recargo) || 0 })),
       }),
     onSuccess: () => {
       invalidarProductos();
@@ -67,6 +69,8 @@ export function ProductosPage() {
         stock: Number(valores.stock),
         stockMinimo: Number(valores.stockMinimo),
         unidad: valores.unidad,
+        controlaStock: valores.controlaStock,
+        opciones: valores.opciones.map((o) => ({ nombre: o.nombre.trim(), recargo: Number(o.recargo) || 0 })),
       }),
     onSuccess: () => {
       invalidarProductos();
@@ -79,6 +83,19 @@ export function ProductosPage() {
   const desactivarMutation = useMutation({
     mutationFn: (id: string) => desactivarProducto(id),
     onSuccess: invalidarProductos,
+  });
+
+  const eliminarMutation = useMutation({
+    mutationFn: (id: string) => eliminarProducto(id),
+    onSuccess: (res) => {
+      invalidarProductos();
+      setAviso(
+        res.accion === "desactivado"
+          ? "Ese producto ya tiene ventas, compras o movimientos, así que se desactivó en vez de borrarse (para no dañar el historial)."
+          : "Producto eliminado."
+      );
+    },
+    onError: (err) => setAviso(err instanceof ApiError ? err.message : "No se pudo eliminar el producto"),
   });
 
   const reactivarMutation = useMutation({
@@ -113,6 +130,15 @@ export function ProductosPage() {
         </div>
       </header>
 
+      {aviso && (
+        <div className="mb-4 flex items-start justify-between gap-3 rounded-md border border-border bg-surface-raised px-4 py-3 text-sm text-ink">
+          <span>{aviso}</span>
+          <button onClick={() => setAviso(null)} className="text-ink-muted hover:text-ink" aria-label="Cerrar aviso">
+            ×
+          </button>
+        </div>
+      )}
+
       {productosQuery.isLoading ? (
         <p className="text-sm text-ink-muted">Cargando...</p>
       ) : (
@@ -138,21 +164,23 @@ export function ProductosPage() {
                       {p.categoria.nombre}
                     </span>
                     <span className="text-xs text-ink-muted">{p.codigoInterno}</span>
-                    {p.stockMinimo > 0 && p.stock <= p.stockMinimo && (
+                    {p.opciones.length > 0 && (
+                      <span className="text-xs text-ink-muted bg-surface-raised px-2 py-0.5 rounded">
+                        {p.opciones.map((o) => o.nombre).join(", ")}
+                      </span>
+                    )}
+                    {p.controlaStock && p.stockMinimo > 0 && p.stock <= p.stockMinimo && (
                       <span className="text-xs text-rock-bright bg-rock-dim/30 px-2 py-0.5 rounded">
                         Stock bajo
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-ink-muted mt-1">
-                    Precio {formatoMoneda(p.precio)} · Costo {formatoMoneda(p.costo)} · Stock {p.stock}{" "}
-                    {p.unidad}
+                    Precio {formatoMoneda(p.precio)} · Costo {formatoMoneda(p.costo)} ·{" "}
+                    {p.controlaStock ? `Stock ${p.stock} ${p.unidad}` : "Sin conteo de stock"}
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <Button variant="secondary" onClick={() => setProductoReceta(p)}>
-                    Receta
-                  </Button>
                   <Button variant="secondary" onClick={() => abrirEditar(p)}>
                     Editar
                   </Button>
@@ -174,6 +202,23 @@ export function ProductosPage() {
                       Reactivar
                     </Button>
                   )}
+                  <Button
+                    variant="secondary"
+                    className="text-rock-bright"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `¿Eliminar "${p.nombre}"? Si ya tiene ventas o compras no se borra: se desactiva para conservar el historial.`
+                        )
+                      ) {
+                        setAviso(null);
+                        eliminarMutation.mutate(p.id);
+                      }
+                    }}
+                    disabled={eliminarMutation.isPending}
+                  >
+                    Eliminar
+                  </Button>
                 </div>
               </div>
             </Card>
@@ -198,7 +243,6 @@ export function ProductosPage() {
         }}
       />
 
-      <RecetaModal producto={productoReceta} onClose={() => setProductoReceta(null)} />
       <CategoriasModal open={modalCategoriasAbierto} onClose={() => setModalCategoriasAbierto(false)} />
     </div>
   );

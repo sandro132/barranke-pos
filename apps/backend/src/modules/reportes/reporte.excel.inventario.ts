@@ -28,16 +28,15 @@ function nombreDeHojaSeguro(nombre: string): string {
 
 /**
  * Un Excel del inventario TAL COMO ESTÁ AHORA (no de un rango de fechas):
- * una pestaña por categoría de producto, más una de ingredientes — pensado
+ * una pestaña por categoría de producto — pensado
  * para imprimir y hacer conteo físico en el local, comparando contra lo
  * que dice el sistema.
  */
 export async function generarExcelInventarioActual() {
   const categorias = await prisma.categoria.findMany({
-    include: { productos: { where: { activo: true }, orderBy: { nombre: "asc" } } },
+    include: { productos: { where: { activo: true, controlaStock: true }, orderBy: { nombre: "asc" } } },
     orderBy: { nombre: "asc" },
   });
-  const ingredientes = await prisma.ingrediente.findMany({ orderBy: { nombre: "asc" } });
 
   const libro = new ExcelJS.Workbook();
   libro.creator = "Barranke Rock POS";
@@ -61,14 +60,8 @@ export async function generarExcelInventarioActual() {
     const fila = hojaResumen.addRow([cat.nombre, cat.productos.length, valorCategoria]);
     fila.getCell(3).numFmt = FORMATO_MONEDA;
   }
-  const valorIngredientes = ingredientes.reduce(
-    (sum, i) => sum + Number(i.stock) * Number(i.costoUnitario),
-    0
-  );
-  const filaIngredientes = hojaResumen.addRow(["Ingredientes", ingredientes.length, valorIngredientes]);
-  filaIngredientes.getCell(3).numFmt = FORMATO_MONEDA;
   hojaResumen.addRow([]);
-  const filaTotal = hojaResumen.addRow(["TOTAL", "", valorTotalGeneral + valorIngredientes]);
+  const filaTotal = hojaResumen.addRow(["TOTAL", "", valorTotalGeneral]);
   filaTotal.font = { bold: true };
   filaTotal.getCell(3).numFmt = FORMATO_MONEDA;
   autoAjustarColumnas(hojaResumen);
@@ -104,33 +97,6 @@ export async function generarExcelInventarioActual() {
       }
     }
     autoAjustarColumnas(hoja);
-  }
-
-  // ---- Ingredientes ----
-  if (ingredientes.length > 0) {
-    const hojaIngredientes = libro.addWorksheet("Ingredientes");
-    hojaIngredientes.addRow(["Ingrediente", "Stock actual", "Unidad", "Stock mínimo", "Costo unitario", "Valor en stock"]);
-    estilizarEncabezado(hojaIngredientes.getRow(1));
-
-    for (const i of ingredientes) {
-      const valor = Number(i.stock) * Number(i.costoUnitario);
-      const fila = hojaIngredientes.addRow([
-        i.nombre,
-        Number(i.stock),
-        i.unidad,
-        Number(i.stockMinimo),
-        Number(i.costoUnitario),
-        valor,
-      ]);
-      fila.getCell(5).numFmt = FORMATO_MONEDA;
-      fila.getCell(6).numFmt = FORMATO_MONEDA;
-      if (Number(i.stockMinimo) > 0 && Number(i.stock) <= Number(i.stockMinimo)) {
-        fila.eachCell((celda) => {
-          celda.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFCE4E4" } };
-        });
-      }
-    }
-    autoAjustarColumnas(hojaIngredientes);
   }
 
   return libro.xlsx.writeBuffer();

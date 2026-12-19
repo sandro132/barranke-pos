@@ -127,14 +127,12 @@ export async function generarExcelReportes(desde?: string, hasta?: string) {
     FORMATO_MONEDA;
   hojaInventario.addRow(["Valor en productos", inventario.valorProductos]).getCell(2).numFmt =
     FORMATO_MONEDA;
-  hojaInventario.addRow(["Valor en ingredientes", inventario.valorIngredientes]).getCell(2).numFmt =
-    FORMATO_MONEDA;
   hojaInventario.addRow([]);
-  hojaInventario.addRow(["Stock bajo", "", "", ""]);
-  const filaEncabezadoStock = hojaInventario.addRow(["Nombre", "Tipo", "Stock", "Mínimo"]);
+  hojaInventario.addRow(["Stock bajo"]);
+  const filaEncabezadoStock = hojaInventario.addRow(["Nombre", "Stock", "Mínimo"]);
   estilizarEncabezado(filaEncabezadoStock);
   for (const s of inventario.stockBajo) {
-    hojaInventario.addRow([s.nombre, s.tipo, s.stock, s.stockMinimo]);
+    hojaInventario.addRow([s.nombre, s.stock, s.stockMinimo]);
   }
   autoAjustarColumnas(hojaInventario);
 

@@ -13,7 +13,6 @@ import { ComprasPage } from "./pages/Compras/ComprasPage";
 import { ConsumoInternoPage } from "./pages/ConsumoInterno/ConsumoInternoPage";
 import { NuevaCompraPage } from "./pages/Compras/NuevaCompraPage";
 import { ProductosPage } from "./pages/Productos/ProductosPage";
-import { IngredientesPage } from "./pages/Ingredientes/IngredientesPage";
 import { TicketPage } from "./pages/Ticket/TicketPage";
 import { ReportesPage } from "./pages/Reportes/ReportesPage";
 import { PromocionesPage } from "./pages/Promociones/PromocionesPage";
@@ -120,14 +119,6 @@ export function App() {
               element={
                 <RequireRole roles={[]}>
                   <ProductosPage />
-                </RequireRole>
-              }
-            />
-            <Route
-              path="/ingredientes"
-              element={
-                <RequireRole roles={[]}>
-                  <IngredientesPage />
                 </RequireRole>
               }
             />

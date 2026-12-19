@@ -7,8 +7,6 @@ import { errorHandler } from "./middlewares/errorHandler";
 import { initSocket } from "./sockets/socketServer";
 import authRoutes from "./modules/auth/auth.routes";
 import productoRoutes from "./modules/productos/producto.routes";
-import ingredienteRoutes from "./modules/ingredientes/ingrediente.routes";
-import recetaRoutes from "./modules/recetas/receta.routes";
 import inventarioRoutes from "./modules/inventario/inventario.routes";
 import espacioRoutes from "./modules/espacios/espacio.routes";
 import cuentaRoutes from "./modules/cuentas/cuenta.routes";
@@ -38,8 +36,6 @@ app.get("/health", (_req, res) => {
 // Rutas por módulo. Cada módulo nuevo se registra aquí.
 app.use("/api/auth", authRoutes);
 app.use("/api/productos", productoRoutes);
-app.use("/api/productos/:productoId/receta", recetaRoutes);
-app.use("/api/ingredientes", ingredienteRoutes);
 app.use("/api/inventario", inventarioRoutes);
 app.use("/api/espacios", espacioRoutes);
 app.use("/api/cuentas", cuentaRoutes);

@@ -29,12 +29,8 @@ type Preset = "hoy" | "semana" | "mes" | "anio";
 
 const ETIQUETAS_METODO: Record<string, string> = {
   EFECTIVO: "Efectivo",
-  TRANSFERENCIA_BANCOLOMBIA: "Transferencia",
-  NEQUI: "Nequi",
-  DAVIPLATA: "Daviplata",
-  TARJETA: "Tarjeta",
+  TRANSFERENCIA: "Transferencia",
   FIADO: "Fiado",
-  OTRO: "Otro",
 };
 
 // OJO: nunca usar toISOString() aquí — convierte a UTC, y como Colombia
@@ -369,7 +365,7 @@ export function ReportesPage() {
           <p className="text-sm text-ink-muted">Cargando...</p>
         ) : (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
               <div>
                 <p className="text-xs text-ink-muted">Valor total en stock</p>
                 <p className="font-display text-xl font-bold text-ink">
@@ -380,26 +376,17 @@ export function ReportesPage() {
                 <p className="text-xs text-ink-muted">En productos</p>
                 <p className="text-ink">{formatoMoneda(inventarioQuery.data?.valorProductos ?? 0)}</p>
               </div>
-              <div>
-                <p className="text-xs text-ink-muted">En ingredientes</p>
-                <p className="text-ink">{formatoMoneda(inventarioQuery.data?.valorIngredientes ?? 0)}</p>
-              </div>
             </div>
 
             {inventarioQuery.data && inventarioQuery.data.stockBajo.length > 0 && (
               <div className="border-t border-border pt-3">
                 <p className="text-sm font-medium text-rock-bright mb-2">
-                  {inventarioQuery.data.stockBajo.length} ingrediente(s) con stock bajo
+                  {inventarioQuery.data.stockBajo.length} producto(s) con stock bajo
                 </p>
                 <ul className="flex flex-col gap-1">
                   {inventarioQuery.data.stockBajo.map((i) => (
                     <li key={i.id} className="text-sm text-ink-muted flex justify-between">
-                      <span>
-                        {i.nombre}{" "}
-                        <span className="text-xs opacity-70">
-                          ({i.tipo === "producto" ? "producto" : "ingrediente"})
-                        </span>
-                      </span>
+                      <span>{i.nombre}</span>
                       <span>
                         {i.stock} {i.unidad.toLowerCase()} (mínimo: {i.stockMinimo})
                       </span>

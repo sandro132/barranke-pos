@@ -13,19 +13,15 @@ import {
   separarCuenta,
 } from "../../services/cuentaService";
 import { cancelarItem, listarPorCuenta, repetirUltimaRonda } from "../../services/pedidoService";
-import { listarClientes } from "../../services/clienteService";
+import { SelectorClienteFiado } from "../../components/SelectorClienteFiado";
 import { esErrorDeRed } from "../../services/api";
 import { formatoMoneda } from "../../utils/format";
 import { UnirCuentasModal } from "./UnirCuentasModal";
 
-// TARJETA queda preparada en el backend pero no se ofrece todavía como opción
-// (según el pedido original: "preparado para tarjetas en el futuro").
+// Solo se manejan estas tres formas de pago.
 const METODOS_PAGO = [
   { valor: "EFECTIVO", etiqueta: "Efectivo" },
-  { valor: "TRANSFERENCIA_BANCOLOMBIA", etiqueta: "Transferencia Bancolombia" },
-  { valor: "NEQUI", etiqueta: "Nequi" },
-  { valor: "DAVIPLATA", etiqueta: "Daviplata" },
-  { valor: "OTRO", etiqueta: "Otro" },
+  { valor: "TRANSFERENCIA", etiqueta: "Transferencia" },
   { valor: "FIADO", etiqueta: "Fiado" },
 ];
 
@@ -69,12 +65,6 @@ export function CuentaDetallePage() {
     queryKey: ["pedidos", "cuenta", id],
     queryFn: () => listarPorCuenta(id!),
     enabled: !!id,
-  });
-
-  const clientesQuery = useQuery({
-    queryKey: ["clientes"],
-    queryFn: listarClientes,
-    enabled: modalCierreAbierto,
   });
 
   function invalidarTodo() {
@@ -128,7 +118,6 @@ export function CuentaDetallePage() {
       queryClient.invalidateQueries({ queryKey: ["pedidos", "cuenta", id] });
       queryClient.invalidateQueries({ queryKey: ["cuenta", id] });
       queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "productos" });
-      queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "ingredientes" });
     },
   });
 
@@ -320,7 +309,7 @@ export function CuentaDetallePage() {
                 {pedido.items.map((item) => (
                   <li key={item.id} className="flex items-center justify-between text-sm">
                     <span className={item.estado === "CANCELADO" ? "text-ink-muted line-through" : "text-ink"}>
-                      {item.cantidad}× {item.producto.nombre}
+                      {item.cantidad}× {item.producto.nombre}{item.opcion ? ` (${item.opcion})` : ""}
                     </span>
                     <div className="flex items-center gap-2">
                       <span className="text-ink-muted">
@@ -330,7 +319,7 @@ export function CuentaDetallePage() {
                       {item.estado !== "CANCELADO" && (
                         <button
                           onClick={() => {
-                            if (window.confirm(`¿Cancelar ${item.cantidad}× ${item.producto.nombre}?`)) {
+                            if (window.confirm(`¿Cancelar ${item.cantidad}× ${item.producto.nombre}${item.opcion ? ` (${item.opcion})` : ""}?`)) {
                               cancelarItemMutation.mutate(item.id);
                             }
                           }}
@@ -441,23 +430,7 @@ export function CuentaDetallePage() {
               {metodoPago === "FIADO" && (
                 <div className="flex flex-col gap-1.5 mt-1">
                   <label className="text-sm font-medium text-ink-muted">¿A quién se le fía?</label>
-                  <select
-                    value={clienteIdFiado}
-                    onChange={(e) => setClienteIdFiado(e.target.value)}
-                    className="bg-surface border border-border rounded-md px-4 py-3 text-ink focus:border-rock transition-colors"
-                  >
-                    <option value="">Selecciona un cliente...</option>
-                    {clientesQuery.data?.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nombre} {c.saldo > 0 ? `(debe ${formatoMoneda(c.saldo)})` : ""}
-                      </option>
-                    ))}
-                  </select>
-                  {clientesQuery.data?.length === 0 && (
-                    <p className="text-xs text-rock-bright">
-                      No hay clientes creados. Ve a "Clientes" en el menú para crear uno primero.
-                    </p>
-                  )}
+                  <SelectorClienteFiado value={clienteIdFiado} onChange={setClienteIdFiado} />
                 </div>
               )}
             </div>
@@ -512,22 +485,15 @@ export function CuentaDetallePage() {
                     ))}
                   </div>
                   {parte.metodoPago === "FIADO" && (
-                    <select
+                    <SelectorClienteFiado
+                      compacto
                       value={parte.clienteId}
-                      onChange={(e) => {
+                      onChange={(clienteId) => {
                         const nuevas = [...partes];
-                        nuevas[idx] = { ...nuevas[idx], clienteId: e.target.value };
+                        nuevas[idx] = { ...nuevas[idx], clienteId };
                         setPartes(nuevas);
                       }}
-                      className="bg-surface border border-border rounded-md px-3 py-2 text-sm text-ink focus:border-rock transition-colors"
-                    >
-                      <option value="">Selecciona un cliente...</option>
-                      {clientesQuery.data?.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.nombre}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   )}
                 </div>
               ))}

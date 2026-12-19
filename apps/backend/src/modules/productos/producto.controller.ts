@@ -35,6 +35,11 @@ export const desactivarHandler = asyncHandler(async (req: Request, res: Response
   res.json(producto);
 });
 
+export const eliminarHandler = asyncHandler(async (req: Request, res: Response) => {
+  const resultado = await productoService.eliminarProducto(req.params.id);
+  res.json(resultado);
+});
+
 export const reactivarHandler = asyncHandler(async (req: Request, res: Response) => {
   const producto = await productoService.reactivarProducto(req.params.id);
   res.json(producto);

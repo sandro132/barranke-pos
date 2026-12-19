@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { CategoriaProducto, UnidadMedida, TipoEspacio } from "@barranke/shared";
+import { CategoriaProducto, TipoEspacio } from "@barranke/shared";
 import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
@@ -58,33 +58,7 @@ async function main() {
   }
   console.log("✔ 5 mesas y 6 barras creadas");
 
-  // ---- Ingredientes base ----
-  const ingredientes = [
-    { nombre: "Pan de hamburguesa", unidad: UnidadMedida.UNIDAD, stock: 100, stockMinimo: 20 },
-    { nombre: "Carne de hamburguesa", unidad: UnidadMedida.UNIDAD, stock: 100, stockMinimo: 20 },
-    { nombre: "Queso", unidad: UnidadMedida.GRAMO, stock: 5000, stockMinimo: 500 },
-    { nombre: "Lechuga", unidad: UnidadMedida.GRAMO, stock: 3000, stockMinimo: 300 },
-    { nombre: "Tomate", unidad: UnidadMedida.GRAMO, stock: 3000, stockMinimo: 300 },
-    { nombre: "Tequila", unidad: UnidadMedida.MILILITRO, stock: 3000, stockMinimo: 500 },
-    { nombre: "Limón", unidad: UnidadMedida.MILILITRO, stock: 3000, stockMinimo: 500 },
-    { nombre: "Sirope", unidad: UnidadMedida.MILILITRO, stock: 2000, stockMinimo: 300 },
-    { nombre: "Sal", unidad: UnidadMedida.GRAMO, stock: 2000, stockMinimo: 200 },
-    { nombre: "Gin", unidad: UnidadMedida.MILILITRO, stock: 3000, stockMinimo: 500 },
-    { nombre: "Agua tónica", unidad: UnidadMedida.MILILITRO, stock: 3000, stockMinimo: 500 },
-  ];
-
-  const ingredientesCreados: Record<string, string> = {};
-  for (const ing of ingredientes) {
-    const creado = await prisma.ingrediente.upsert({
-      where: { id: `ing-seed-${ing.nombre}` },
-      update: {},
-      create: { id: `ing-seed-${ing.nombre}`, ...ing },
-    });
-    ingredientesCreados[ing.nombre] = creado.id;
-  }
-  console.log("✔ Ingredientes base creados");
-
-  // ---- Productos: cervezas (venta directa, sin receta) ----
+  // ---- Productos: cervezas (venta directa) ----
   const cervezas = [
     "Poker",
     "Pilsen",
@@ -116,9 +90,9 @@ async function main() {
   }
   console.log("✔ Cervezas creadas");
 
-  // ---- Productos: comida (con receta) ----
+  // ---- Productos: comida (sin control de stock) ----
   const sku1 = await siguienteSku(CategoriaProducto.COMIDA, 1);
-  const hamburguesa = await prisma.producto.upsert({
+  await prisma.producto.upsert({
     where: { codigoInterno: sku1 },
     update: {},
     create: {
@@ -127,40 +101,17 @@ async function main() {
       precio: 22000,
       costo: 9000,
       stock: 0,
+      controlaStock: false,
       unidad: "unidad",
       codigoInterno: sku1,
     },
   });
 
-  const recetaHamburguesa = [
-    { nombre: "Pan de hamburguesa", cantidad: 1 },
-    { nombre: "Carne de hamburguesa", cantidad: 1 },
-    { nombre: "Queso", cantidad: 30 },
-    { nombre: "Lechuga", cantidad: 20 },
-    { nombre: "Tomate", cantidad: 30 },
-  ];
+  console.log("✔ Hamburguesa Clásica creada");
 
-  for (const item of recetaHamburguesa) {
-    await prisma.recetaItem.upsert({
-      where: {
-        productoId_ingredienteId: {
-          productoId: hamburguesa.id,
-          ingredienteId: ingredientesCreados[item.nombre],
-        },
-      },
-      update: {},
-      create: {
-        productoId: hamburguesa.id,
-        ingredienteId: ingredientesCreados[item.nombre],
-        cantidad: item.cantidad,
-      },
-    });
-  }
-  console.log("✔ Hamburguesa Clásica + receta creada");
-
-  // ---- Productos: cócteles (con receta) ----
+  // ---- Productos: cócteles (sin control de stock) ----
   const sku2 = await siguienteSku(CategoriaProducto.COCTEL, 1);
-  const margarita = await prisma.producto.upsert({
+  await prisma.producto.upsert({
     where: { codigoInterno: sku2 },
     update: {},
     create: {
@@ -169,38 +120,16 @@ async function main() {
       precio: 18000,
       costo: 6000,
       stock: 0,
+      controlaStock: false,
       unidad: "unidad",
       codigoInterno: sku2,
     },
   });
 
-  const recetaMargarita = [
-    { nombre: "Tequila", cantidad: 60 },
-    { nombre: "Limón", cantidad: 30 },
-    { nombre: "Sirope", cantidad: 15 },
-    { nombre: "Sal", cantidad: 2 },
-  ];
-
-  for (const item of recetaMargarita) {
-    await prisma.recetaItem.upsert({
-      where: {
-        productoId_ingredienteId: {
-          productoId: margarita.id,
-          ingredienteId: ingredientesCreados[item.nombre],
-        },
-      },
-      update: {},
-      create: {
-        productoId: margarita.id,
-        ingredienteId: ingredientesCreados[item.nombre],
-        cantidad: item.cantidad,
-      },
-    });
-  }
-  console.log("✔ Margarita + receta creada");
+  console.log("✔ Margarita creada");
 
   const sku3 = await siguienteSku(CategoriaProducto.COCTEL, 2);
-  const ginTonic = await prisma.producto.upsert({
+  await prisma.producto.upsert({
     where: { codigoInterno: sku3 },
     update: {},
     create: {
@@ -209,33 +138,13 @@ async function main() {
       precio: 20000,
       costo: 7000,
       stock: 0,
+      controlaStock: false,
       unidad: "unidad",
       codigoInterno: sku3,
     },
   });
 
-  const recetaGinTonic = [
-    { nombre: "Gin", cantidad: 50 },
-    { nombre: "Agua tónica", cantidad: 120 },
-  ];
-
-  for (const item of recetaGinTonic) {
-    await prisma.recetaItem.upsert({
-      where: {
-        productoId_ingredienteId: {
-          productoId: ginTonic.id,
-          ingredienteId: ingredientesCreados[item.nombre],
-        },
-      },
-      update: {},
-      create: {
-        productoId: ginTonic.id,
-        ingredienteId: ingredientesCreados[item.nombre],
-        cantidad: item.cantidad,
-      },
-    });
-  }
-  console.log("✔ Gin Tonic + receta creada");
+  console.log("✔ Gin Tonic creado");
 
   console.log("🎸 Seed completado.");
 }

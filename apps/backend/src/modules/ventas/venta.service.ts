@@ -40,14 +40,15 @@ export async function obtenerTicket(ventaId: string) {
 
       const precioUnitario = Number(item.precioUnitario);
       const subtotalItem = precioUnitario * item.cantidad;
-      const existente = itemsPorProducto.get(item.productoId);
+      const clave = `${item.productoId}:${item.opcion ?? ""}`;
+      const existente = itemsPorProducto.get(clave);
 
       if (existente) {
         existente.cantidad += item.cantidad;
         existente.subtotal += subtotalItem;
       } else {
-        itemsPorProducto.set(item.productoId, {
-          nombre: item.producto.nombre,
+        itemsPorProducto.set(clave, {
+          nombre: item.opcion ? `${item.producto.nombre} (${item.opcion})` : item.producto.nombre,
           cantidad: item.cantidad,
           precioUnitario,
           subtotal: subtotalItem,
@@ -73,10 +74,10 @@ export async function obtenerTicket(ventaId: string) {
 /**
  * Corrige el método de pago de una venta ya hecha, sin tocar nada más (ni
  * los ítems, ni el ticket, ni el inventario) — para cuando alguien marca
- * "Efectivo" en vez de "Nequi" por error, sin tener que anular toda la
+ * "Efectivo" en vez de "Transferencia" por error, sin tener que anular toda la
  * venta y perder el pedido.
  *
- * Entre métodos normales (Efectivo, Nequi, Transferencia, etc.) es tan
+ * Entre métodos normales (Efectivo y Transferencia) es tan
  * simple como cambiar el campo: el "efectivo esperado" de caja se calcula
  * en vivo desde el método de cada venta, así que se ajusta solo.
  *
@@ -156,7 +157,7 @@ export async function cambiarMetodoPago(ventaId: string, nuevoMetodo: string, cl
 /**
  * Divide el pago de una venta ya cerrada en varios pagos — para cuando el
  * mesero cobró todo con un solo método por error, pero en realidad el
- * cliente pagó parte en efectivo y parte por Nequi (o similar).
+ * cliente pagó parte en efectivo y parte por transferencia.
  *
  * La venta original se convierte en el "pago 1" (se queda con el ticket
  * itemizado y el vínculo a los pedidos). Los pagos 2..N se crean como

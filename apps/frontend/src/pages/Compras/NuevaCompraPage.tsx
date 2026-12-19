@@ -5,15 +5,11 @@ import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { formatoMoneda } from "../../utils/format";
 import { listarProductos, ProductoDTO } from "../../services/productoService";
-import { listarIngredientes, IngredienteDTO } from "../../services/ingredienteService";
 import { listarProveedores } from "../../services/proveedorService";
 import { crearCompra } from "../../services/compraService";
 import { ApiError } from "../../services/api";
 
-type Tipo = "producto" | "ingrediente";
-
 interface ItemCarritoCompra {
-  tipo: Tipo;
   id: string;
   nombre: string;
   cantidad: string;
@@ -24,7 +20,6 @@ export function NuevaCompraPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [tab, setTab] = useState<Tipo>("producto");
   const [proveedorId, setProveedorId] = useState("");
   const [factura, setFactura] = useState("");
   const [carrito, setCarrito] = useState<Record<string, ItemCarritoCompra>>({});
@@ -36,10 +31,6 @@ export function NuevaCompraPage() {
     queryKey: ["productos", "todos"],
     queryFn: () => listarProductos(),
   });
-  const ingredientesQuery = useQuery({
-    queryKey: ["ingredientes", "todos"],
-    queryFn: () => listarIngredientes(),
-  });
 
   const items = Object.values(carrito);
   const total = items.reduce((sum, i) => sum + (Number(i.cantidad) || 0) * (Number(i.costoUnitario) || 0), 0);
@@ -49,25 +40,10 @@ export function NuevaCompraPage() {
     setCarrito((prev) => ({
       ...prev,
       [key]: prev[key] ?? {
-        tipo: "producto",
         id: p.id,
         nombre: p.nombre,
         cantidad: "1",
         costoUnitario: String(p.costo),
-      },
-    }));
-  }
-
-  function agregarIngrediente(i: IngredienteDTO) {
-    const key = `ingrediente-${i.id}`;
-    setCarrito((prev) => ({
-      ...prev,
-      [key]: prev[key] ?? {
-        tipo: "ingrediente",
-        id: i.id,
-        nombre: i.nombre,
-        cantidad: "1",
-        costoUnitario: "0",
       },
     }));
   }
@@ -93,17 +69,14 @@ export function NuevaCompraPage() {
         proveedorId,
         factura.trim() ? factura.trim() : undefined,
         items.map((i) => ({
-          productoId: i.tipo === "producto" ? i.id : undefined,
-          ingredienteId: i.tipo === "ingrediente" ? i.id : undefined,
+          productoId: i.id,
           cantidad: Number(i.cantidad),
           costoUnitario: Number(i.costoUnitario),
         }))
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["compras"] });
-      queryClient.invalidateQueries({
-        predicate: (q) => q.queryKey[0] === "productos" || q.queryKey[0] === "ingredientes",
-      });
+      queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] === "productos" });
       navigate("/compras");
     },
     onError: (err) => setError(err instanceof ApiError ? err.message : "No se pudo registrar la compra"),
@@ -118,14 +91,6 @@ export function NuevaCompraPage() {
         .filter((p) => p.nombre.toLowerCase().includes(busqueda.trim().toLowerCase())),
     [productosQuery.data, carrito, busqueda]
   );
-  const ingredientesDisponibles = useMemo(
-    () =>
-      (ingredientesQuery.data ?? [])
-        .filter((i) => !carrito[`ingrediente-${i.id}`])
-        .filter((i) => i.nombre.toLowerCase().includes(busqueda.trim().toLowerCase())),
-    [ingredientesQuery.data, carrito, busqueda]
-  );
-
   return (
     <div className="flex flex-col lg:flex-row h-screen">
       {/* Catálogo */}
@@ -141,59 +106,27 @@ export function NuevaCompraPage() {
           Nueva compra
         </h1>
 
-        <div className="flex gap-2 mb-6">
-          <button
-            onClick={() => setTab("producto")}
-            className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-              tab === "producto" ? "bg-rock text-ink" : "bg-surface-raised text-ink-muted hover:text-ink"
-            }`}
-          >
-            Productos
-          </button>
-          <button
-            onClick={() => setTab("ingrediente")}
-            className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-              tab === "ingrediente" ? "bg-rock text-ink" : "bg-surface-raised text-ink-muted hover:text-ink"
-            }`}
-          >
-            Ingredientes
-          </button>
-        </div>
-
         <div className="mb-4 max-w-sm">
           <Input
-            placeholder={tab === "producto" ? "Buscar producto..." : "Buscar ingrediente..."}
+            placeholder="Buscar producto..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
           />
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
-          {tab === "producto"
-            ? productosDisponibles.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => agregarProducto(p)}
-                  className="text-left rounded-lg border border-border bg-surface-raised p-3 hover:border-rock transition-colors"
-                >
-                  <p className="text-sm font-medium text-ink leading-tight">{p.nombre}</p>
-                  <p className="text-xs text-ink-muted mt-1">
-                    Stock: {p.stock} · Costo: {formatoMoneda(p.costo)}
-                  </p>
-                </button>
-              ))
-            : ingredientesDisponibles.map((i) => (
-                <button
-                  key={i.id}
-                  onClick={() => agregarIngrediente(i)}
-                  className="text-left rounded-lg border border-border bg-surface-raised p-3 hover:border-rock transition-colors"
-                >
-                  <p className="text-sm font-medium text-ink leading-tight">{i.nombre}</p>
-                  <p className="text-xs text-ink-muted mt-1">
-                    Stock actual: {i.stock} {i.unidad.toLowerCase()}
-                  </p>
-                </button>
-              ))}
+          {productosDisponibles.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => agregarProducto(p)}
+              className="text-left rounded-lg border border-border bg-surface-raised p-3 hover:border-rock transition-colors"
+            >
+              <p className="text-sm font-medium text-ink leading-tight">{p.nombre}</p>
+              <p className="text-xs text-ink-muted mt-1">
+                {p.controlaStock ? `Stock: ${p.stock} · ` : ""}Costo: {formatoMoneda(p.costo)}
+              </p>
+            </button>
+          ))}
         </div>
       </div>
 
@@ -231,11 +164,11 @@ export function NuevaCompraPage() {
 
         <div className="flex-1 overflow-y-auto p-5">
           {items.length === 0 ? (
-            <p className="text-sm text-ink-muted">Agrega productos o ingredientes a la compra.</p>
+            <p className="text-sm text-ink-muted">Agrega productos a la compra.</p>
           ) : (
             <ul className="flex flex-col gap-4">
               {items.map((item) => {
-                const key = `${item.tipo}-${item.id}`;
+                const key = `producto-${item.id}`;
                 return (
                   <li key={key} className="border border-border rounded-md p-3">
                     <div className="flex items-center justify-between mb-2">

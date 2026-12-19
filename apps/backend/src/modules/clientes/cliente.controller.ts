@@ -30,8 +30,8 @@ export const actualizarHandler = asyncHandler(async (req: Request, res: Response
 });
 
 export const eliminarHandler = asyncHandler(async (req: Request, res: Response) => {
-  await clienteService.eliminarCliente(req.params.id);
-  res.status(204).send();
+  const resultado = await clienteService.eliminarCliente(req.params.id);
+  res.json(resultado);
 });
 
 export const obtenerCuentaHandler = asyncHandler(async (req: Request, res: Response) => {

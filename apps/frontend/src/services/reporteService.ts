@@ -45,7 +45,6 @@ export interface CategoriaReporteDTO {
 
 export interface StockBajoReporteDTO {
   id: string;
-  tipo: "producto" | "ingrediente";
   nombre: string;
   stock: number;
   stockMinimo: number;
@@ -55,7 +54,6 @@ export interface StockBajoReporteDTO {
 export interface InventarioReporteDTO {
   valorTotal: number;
   valorProductos: number;
-  valorIngredientes: number;
   stockBajo: StockBajoReporteDTO[];
 }
 

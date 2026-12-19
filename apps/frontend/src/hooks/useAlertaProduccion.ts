@@ -6,6 +6,7 @@ interface ItemPedidoSocket {
   areaPreparacion: string;
   estado: string;
   cantidad: number;
+  opcion?: string | null;
   producto: { nombre: string };
 }
 
@@ -75,7 +76,7 @@ export function useAlertaProduccion(area: "COCINA" | "BARRA") {
       if (itemsDeEstaArea.length === 0) return;
 
       reproducirTono(880, 250);
-      const resumen = itemsDeEstaArea.map((i) => `${i.cantidad}× ${i.producto.nombre}`).join(", ");
+      const resumen = itemsDeEstaArea.map((i) => `${i.cantidad}× ${i.producto.nombre}${i.opcion ? ` (${i.opcion})` : ""}`).join(", ");
       notificar(`Nuevo pedido — ${pedido.cuenta?.nombre ?? ""}`, resumen);
     }
 
@@ -85,7 +86,7 @@ export function useAlertaProduccion(area: "COCINA" | "BARRA") {
 
       reproducirTono(1200, 180);
       const nombreCuenta = item.pedido?.cuenta?.nombre;
-      notificar(`Listo — ${item.producto.nombre}`, nombreCuenta ? `Para ${nombreCuenta}` : "Listo para entregar");
+      notificar(`Listo — ${item.producto.nombre}${item.opcion ? ` (${item.opcion})` : ""}`, nombreCuenta ? `Para ${nombreCuenta}` : "Listo para entregar");
     }
 
     socket.on(SOCKET_EVENTS.PEDIDO_NUEVO, onPedidoNuevo);

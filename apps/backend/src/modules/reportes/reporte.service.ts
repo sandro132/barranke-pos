@@ -189,55 +189,32 @@ export async function reporteCategorias(desde?: string, hasta?: string) {
 }
 
 export async function reporteInventario() {
-  const [productos, ingredientes] = await Promise.all([
-    prisma.producto.findMany({ where: { activo: true } }),
-    prisma.ingrediente.findMany(),
-  ]);
+  // Solo los productos cuyo stock se controla en el sistema.
+  const productos = await prisma.producto.findMany({ where: { activo: true, controlaStock: true } });
 
   const valorProductos = productos.reduce((sum, p) => sum + Number(p.stock) * Number(p.costo), 0);
-  const valorIngredientes = ingredientes.reduce(
-    (sum, i) => sum + Number(i.stock) * Number(i.costoUnitario),
-    0
-  );
 
-  const stockBajoIngredientes = ingredientes
-    .filter((i) => Number(i.stock) <= Number(i.stockMinimo))
-    .map((i) => ({
-      id: i.id,
-      tipo: "ingrediente" as const,
-      nombre: i.nombre,
-      stock: Number(i.stock),
-      stockMinimo: Number(i.stockMinimo),
-      unidad: i.unidad,
-    }));
-
-  // Solo alerta productos que de verdad configuraron un mínimo (stockMinimo > 0)
-  // — a diferencia de ingredientes, muchos productos no llevan control de
-  // stock mínimo y no tendría sentido alertar por defecto en 0.
-  const stockBajoProductos = productos
+  // Solo alerta productos que de verdad configuraron un mínimo (stockMinimo > 0).
+  const stockBajo = productos
     .filter((p) => Number(p.stockMinimo) > 0 && Number(p.stock) <= Number(p.stockMinimo))
     .map((p) => ({
       id: p.id,
-      tipo: "producto" as const,
       nombre: p.nombre,
       stock: Number(p.stock),
       stockMinimo: Number(p.stockMinimo),
       unidad: p.unidad,
     }));
 
-  const stockBajo = [...stockBajoProductos, ...stockBajoIngredientes];
-
   return {
-    valorTotal: valorProductos + valorIngredientes,
+    valorTotal: valorProductos,
     valorProductos,
-    valorIngredientes,
     stockBajo,
   };
 }
 
 /**
  * Cuánto le "costó" al bar el consumo interno del personal en un rango de
- * fechas — usando el costo ACTUAL de cada producto/ingrediente (no el que
+ * fechas — usando el costo ACTUAL de cada producto (no el que
  * tenía el día exacto del consumo, ya que no se guarda un histórico de
  * costos). Es una aproximación razonable: sirve para ver la magnitud del
  * gasto, no para un centavo exacto de contabilidad.
@@ -252,7 +229,6 @@ export async function reporteConsumoInterno(desde?: string, hasta?: string) {
     },
     include: {
       producto: { select: { nombre: true, costo: true } },
-      ingrediente: { select: { nombre: true, costoUnitario: true } },
       usuario: { select: { nombre: true } },
     },
   });
@@ -262,7 +238,7 @@ export async function reporteConsumoInterno(desde?: string, hasta?: string) {
   const porItem = new Map<string, { nombre: string; costo: number; cantidad: number }>();
 
   for (const m of movimientos) {
-    const costoUnitario = m.producto ? Number(m.producto.costo) : Number(m.ingrediente?.costoUnitario ?? 0);
+    const costoUnitario = Number(m.producto?.costo ?? 0);
     const costo = costoUnitario * Number(m.cantidad);
     totalCosto += costo;
 
@@ -272,7 +248,7 @@ export async function reporteConsumoInterno(desde?: string, hasta?: string) {
     actualUsuario.cantidad += 1;
     porUsuario.set(nombreUsuario, actualUsuario);
 
-    const nombreItem = m.producto?.nombre ?? m.ingrediente?.nombre ?? "—";
+    const nombreItem = m.producto?.nombre ?? "—";
     const actualItem = porItem.get(nombreItem) ?? { nombre: nombreItem, costo: 0, cantidad: 0 };
     actualItem.costo += costo;
     actualItem.cantidad += Number(m.cantidad);
@@ -289,7 +265,7 @@ export async function reporteConsumoInterno(desde?: string, hasta?: string) {
 
 /**
  * Cuánto se ha gastado en compras en un rango de fechas, desglosado por
- * proveedor y por producto/ingrediente comprado — para responder "¿a quién
+ * proveedor y por producto comprado — para responder "¿a quién
  * le compro más?" y "¿qué estoy comprando más seguido?".
  */
 export async function reporteCompras(desde?: string, hasta?: string) {
@@ -302,7 +278,6 @@ export async function reporteCompras(desde?: string, hasta?: string) {
       items: {
         include: {
           producto: { select: { nombre: true } },
-          ingrediente: { select: { nombre: true } },
         },
       },
     },
@@ -325,8 +300,8 @@ export async function reporteCompras(desde?: string, hasta?: string) {
   const porItem = new Map<string, { nombre: string; cantidad: number; total: number }>();
   for (const c of compras) {
     for (const item of c.items) {
-      const nombre = item.producto?.nombre ?? item.ingrediente?.nombre ?? "—";
-      const clave = item.productoId ?? item.ingredienteId ?? nombre;
+      const nombre = item.producto?.nombre ?? "—";
+      const clave = item.productoId ?? nombre;
       const actual = porItem.get(clave) ?? { nombre, cantidad: 0, total: 0 };
       actual.cantidad += Number(item.cantidad);
       actual.total += Number(item.cantidad) * Number(item.costoUnitario);

@@ -1,5 +1,16 @@
 import { apiRequest } from "./api";
 
+export interface OpcionProductoDTO {
+  id: string;
+  nombre: string;
+  recargo: number;
+}
+
+export interface OpcionProductoInput {
+  nombre: string;
+  recargo: number;
+}
+
 export interface ProductoDTO {
   id: string;
   nombre: string;
@@ -12,6 +23,8 @@ export interface ProductoDTO {
   unidad: string;
   activo: boolean;
   codigoInterno: string;
+  controlaStock: boolean;
+  opciones: OpcionProductoDTO[];
 }
 
 export interface CrearProductoInput {
@@ -22,6 +35,8 @@ export interface CrearProductoInput {
   stock: number;
   stockMinimo: number;
   unidad: string;
+  controlaStock?: boolean;
+  opciones?: OpcionProductoInput[];
 }
 
 export function listarProductos(params?: { categoriaId?: string; activo?: boolean }) {
@@ -46,4 +61,12 @@ export function desactivarProducto(id: string) {
 
 export function reactivarProducto(id: string) {
   return apiRequest<ProductoDTO>(`/productos/${id}/reactivar`, { method: "POST" });
+}
+
+export type ResultadoEliminarProducto =
+  | { accion: "eliminado" }
+  | { accion: "desactivado"; producto: ProductoDTO };
+
+export function eliminarProducto(id: string) {
+  return apiRequest<ResultadoEliminarProducto>(`/productos/${id}`, { method: "DELETE" });
 }

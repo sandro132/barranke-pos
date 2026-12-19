@@ -33,7 +33,7 @@ export function ItemProduccionCard({
       <div className="flex items-start justify-between">
         <div>
           <p className="font-display font-semibold text-ink text-lg leading-tight">
-            {item.cantidad}× {item.producto.nombre}
+            {item.cantidad}× {item.producto.nombre}{item.opcion ? ` (${item.opcion})` : ""}
           </p>
           <p className="text-xs text-ink-muted mt-1">{item.pedido?.cuenta.nombre}</p>
         </div>

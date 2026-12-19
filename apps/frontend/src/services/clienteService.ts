@@ -41,7 +41,7 @@ export function actualizarCliente(id: string, data: Partial<ClienteInput>) {
 }
 
 export function eliminarCliente(id: string) {
-  return apiRequest(`/clientes/${id}`, { method: "DELETE" });
+  return apiRequest<{ accion: "eliminado" | "archivado" }>(`/clientes/${id}`, { method: "DELETE" });
 }
 
 export function obtenerCuentaCliente(id: string) {

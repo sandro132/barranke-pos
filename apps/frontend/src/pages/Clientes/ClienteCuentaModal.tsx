@@ -10,10 +10,7 @@ import { ClienteDTO, obtenerCuentaCliente, registrarAbono } from "../../services
 
 const METODOS_ABONO = [
   { valor: "EFECTIVO", etiqueta: "Efectivo" },
-  { valor: "TRANSFERENCIA_BANCOLOMBIA", etiqueta: "Transferencia Bancolombia" },
-  { valor: "NEQUI", etiqueta: "Nequi" },
-  { valor: "DAVIPLATA", etiqueta: "Daviplata" },
-  { valor: "OTRO", etiqueta: "Otro" },
+  { valor: "TRANSFERENCIA", etiqueta: "Transferencia" },
 ];
 
 export function ClienteCuentaModal({

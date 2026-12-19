@@ -5,6 +5,8 @@ const itemPedidoInputSchema = z.object({
   productoId: z.string().min(1, "El producto es requerido"),
   cantidad: z.number().int().positive("La cantidad debe ser un entero mayor a 0"),
   notas: z.string().optional(),
+  // Nombre de la opción elegida del producto (ej. "Michelada"); sin esto es normal.
+  opcion: z.string().trim().min(1).optional(),
 });
 
 export const crearPedidoSchema = z.object({

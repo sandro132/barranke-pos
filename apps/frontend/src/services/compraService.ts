@@ -1,13 +1,11 @@
 import { apiRequest } from "./api";
 import { ProductoDTO } from "./productoService";
-import { IngredienteDTO } from "./ingredienteService";
 
 export interface ItemCompraDTO {
   id: string;
   cantidad: number;
   costoUnitario: number;
   producto: ProductoDTO | null;
-  ingrediente: IngredienteDTO | null;
 }
 
 export interface CompraDTO {
@@ -21,8 +19,7 @@ export interface CompraDTO {
 }
 
 export interface ItemCompraInput {
-  productoId?: string;
-  ingredienteId?: string;
+  productoId: string;
   cantidad: number;
   costoUnitario: number;
 }

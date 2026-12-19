@@ -63,7 +63,7 @@ export async function crearPedido(usuarioId: string, data: CrearPedidoInput) {
 
   const productos = await prisma.producto.findMany({
     where: { id: { in: data.items.map((i) => i.productoId) } },
-    include: { categoria: true },
+    include: { categoria: true, opciones: true },
   });
   const productosPorId = new Map(productos.map((p) => [p.id, p]));
 
@@ -74,6 +74,9 @@ export async function crearPedido(usuarioId: string, data: CrearPedidoInput) {
     }
     if (!producto.activo) {
       throw new AppError(`El producto "${producto.nombre}" está inactivo`, 400);
+    }
+    if (item.opcion && !producto.opciones.some((o) => o.nombre === item.opcion)) {
+      throw new AppError(`"${producto.nombre}" no tiene la opción "${item.opcion}"`, 400);
     }
   }
 
@@ -95,12 +98,27 @@ export async function crearPedido(usuarioId: string, data: CrearPedidoInput) {
     cantidad: number;
     precioUnitario: number;
     notas?: string;
+    opcion?: string;
   }
 
   const lineas: LineaPedido[] = [];
   for (const item of data.items) {
     const producto = productosPorId.get(item.productoId)!;
     const combo = comboPorProducto.get(item.productoId);
+
+    // Con una opción elegida (ej. Michelada): mismo producto (mismo stock),
+    // precio + recargo de la opción, y sin combos.
+    if (item.opcion) {
+      const opcion = producto.opciones.find((o) => o.nombre === item.opcion)!;
+      lineas.push({
+        productoId: item.productoId,
+        cantidad: item.cantidad,
+        precioUnitario: Number(producto.precio) + Number(opcion.recargo),
+        notas: item.notas,
+        opcion: opcion.nombre,
+      });
+      continue;
+    }
 
     if (combo?.cantidadRequerida && combo.precioCombo && item.cantidad >= combo.cantidadRequerida) {
       const grupos = Math.floor(item.cantidad / combo.cantidadRequerida);
@@ -171,10 +189,11 @@ export async function crearPedido(usuarioId: string, data: CrearPedidoInput) {
           areaPreparacion,
           estado,
           notas: linea.notas,
+          opcion: linea.opcion,
         },
       });
 
-      // Descuenta el inventario (receta o stock directo) dentro de esta misma transacción.
+      // Descuenta el stock del producto (si lo controla) dentro de esta misma transacción.
       await ejecutarDescuentoVenta(tx, producto.id, linea.cantidad);
     }
 
@@ -392,6 +411,7 @@ export async function repetirUltimaRonda(cuentaId: string, usuarioId: string) {
       productoId: i.productoId,
       cantidad: i.cantidad,
       notas: i.notas ?? undefined,
+      opcion: i.opcion ?? undefined,
     })),
   });
 }

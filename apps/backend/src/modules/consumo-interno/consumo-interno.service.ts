@@ -4,31 +4,21 @@ import { TipoMovimientoInventario } from "@barranke/shared";
 import { RegistrarConsumoInternoInput } from "./consumo-interno.schema";
 
 /**
- * Registra que alguien del personal se tomó/comió algo sin pagarlo:
- * descuenta el stock (de un producto o un ingrediente, nunca ambos) y deja
- * un MovimientoInventario tipo CONSUMO_INTERNO con quién fue y por qué,
- * separado por completo de las ventas reales.
+ * Registra que alguien del personal se tomó/comió algo sin pagarlo: descuenta
+ * el stock del producto (si lo controla) y deja un MovimientoInventario tipo
+ * CONSUMO_INTERNO con quién fue y por qué, separado por completo de las ventas.
  */
 export async function registrarConsumoInterno(usuarioId: string, data: RegistrarConsumoInternoInput) {
   return prisma.$transaction(async (tx) => {
-    if (data.productoId) {
-      const producto = await tx.producto.findUnique({ where: { id: data.productoId } });
-      if (!producto) throw new AppError("Producto no encontrado", 404);
+    const producto = await tx.producto.findUnique({ where: { id: data.productoId } });
+    if (!producto) throw new AppError("Producto no encontrado", 404);
+
+    if (producto.controlaStock) {
       if (Number(producto.stock) < data.cantidad) {
         throw new AppError(`Stock insuficiente de "${producto.nombre}"`, 400);
       }
       await tx.producto.update({
         where: { id: data.productoId },
-        data: { stock: { decrement: data.cantidad } },
-      });
-    } else {
-      const ingrediente = await tx.ingrediente.findUnique({ where: { id: data.ingredienteId } });
-      if (!ingrediente) throw new AppError("Ingrediente no encontrado", 404);
-      if (Number(ingrediente.stock) < data.cantidad) {
-        throw new AppError(`Stock insuficiente de "${ingrediente.nombre}"`, 400);
-      }
-      await tx.ingrediente.update({
-        where: { id: data.ingredienteId },
         data: { stock: { decrement: data.cantidad } },
       });
     }
@@ -39,10 +29,9 @@ export async function registrarConsumoInterno(usuarioId: string, data: Registrar
         cantidad: data.cantidad,
         motivo: data.motivo,
         productoId: data.productoId,
-        ingredienteId: data.ingredienteId,
         usuarioId,
       },
-      include: { producto: true, ingrediente: true, usuario: { select: { id: true, nombre: true } } },
+      include: { producto: true, usuario: { select: { id: true, nombre: true } } },
     });
   });
 }
@@ -58,7 +47,6 @@ export async function listarConsumoInterno(desde?: string, hasta?: string) {
     },
     include: {
       producto: { select: { nombre: true, costo: true } },
-      ingrediente: { select: { nombre: true, costoUnitario: true } },
       usuario: { select: { id: true, nombre: true } },
     },
     orderBy: { fecha: "desc" },

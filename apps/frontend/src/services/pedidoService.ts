@@ -11,6 +11,8 @@ export interface ItemPedidoDTO {
   areaPreparacion: "COCINA" | "BARRA" | "NINGUNA";
   estado: "PENDIENTE" | "PREPARANDO" | "LISTO" | "ENTREGADO" | "CANCELADO";
   notas: string | null;
+  // Opción elegida al pedir (ej. "Michelada"); null = normal
+  opcion: string | null;
   producto: ProductoDTO;
   pedido?: { id: string; createdAt: string; cuenta: { id: string; nombre: string; espacio: EspacioDTO | null } };
 }
@@ -62,7 +64,7 @@ export function cancelarItem(itemId: string) {
   return apiRequest<ItemPedidoDTO>(`/pedidos/items/${itemId}/cancelar`, { method: "POST" });
 }
 
-export function crearPedido(cuentaId: string, items: { productoId: string; cantidad: number; notas?: string }[]) {
+export function crearPedido(cuentaId: string, items: { productoId: string; cantidad: number; notas?: string; opcion?: string }[]) {
   return apiRequest<PedidoDTO>(`/pedidos`, {
     method: "POST",
     body: { cuentaId, items },
